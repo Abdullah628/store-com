@@ -1,0 +1,368 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Per-tenant brand colour. The root layout writes the actual rgb
+   values inline on <html> so first-paint shows the tenant's brand
+   without flashing defaults. Defaults below match the Brainybox
+   playful palette so an unconfigured tenant still looks branded. */
+:root {
+  --brand-primary-rgb: 15 15 15; /* ink-900 — almost pure black, the design's primary action */
+  --brand-accent-rgb: 201 90 58; /* terracotta — the warmest accent on the page */
+}
+
+html,
+body {
+  background: #ffffff;
+}
+
+body {
+  color: #1a1a1a;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+*:focus:not(:focus-visible) {
+  outline: none;
+}
+*:focus-visible {
+  outline: 2px solid rgb(var(--brand-primary-rgb));
+  outline-offset: 2px;
+}
+
+/* iOS Safari zooms the viewport when a form control with font-size
+   < 16px gets focus. Force 16px on text inputs / selects / textareas
+   at phone widths so focusing a field never triggers that jarring
+   auto-zoom. Scoped to ≤640px so desktop keeps its compact sizing.
+   Checkboxes/radios are exempt (no text). */
+@media (max-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* BenefitTicker marquee — moved out of the component so the keyframes
+   aren't re-injected per render. will-change hints the compositor for
+   a smoother, jank-free scroll on mobile. */
+@keyframes bb-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.bb-marquee {
+  animation: bb-marquee 36s linear infinite;
+  will-change: transform;
+}
+/* Pause the marquee while the shopper hovers the track (e.g. to read a
+   testimonial) or tabs into it with the keyboard. :focus-visible rather
+   than :focus-within, so a mouse click on Add to Cart doesn't leave the
+   row frozen until they click somewhere else. */
+.bb-marquee:hover,
+.bb-marquee:has(:focus-visible) {
+  animation-play-state: paused;
+}
+/* Slower variant for the wider testimonial cards. */
+.bb-marquee-slow {
+  animation-duration: 60s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-marquee {
+    animation: none;
+  }
+}
+
+/* Crossfade for the stage-packages carousel page swap. */
+@keyframes bb-fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.bb-fade {
+  animation: bb-fade 0.35s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-fade {
+    animation: none;
+  }
+}
+
+/* "Hot" badge — a gentle fire flicker (subtle scale + tilt + glow). */
+@keyframes badge-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 0 rgba(224, 67, 31, 0));
+  }
+  25% {
+    transform: scale(1.12) rotate(-4deg);
+    filter: drop-shadow(0 0 3px rgba(224, 67, 31, 0.5));
+  }
+  50% {
+    transform: scale(0.96) rotate(3deg);
+  }
+  75% {
+    transform: scale(1.08) rotate(-2deg);
+    filter: drop-shadow(0 0 2px rgba(224, 67, 31, 0.4));
+  }
+}
+.animate-badge-flicker {
+  animation: badge-flicker 1.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+/* "Best Seller" badge — a slow shimmer (soft pulse + golden glow). */
+@keyframes badge-shine {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(200, 134, 26, 0));
+  }
+  50% {
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 4px rgba(200, 134, 26, 0.55));
+  }
+}
+.animate-badge-shine {
+  animation: badge-shine 2s ease-in-out infinite;
+}
+
+/* Checkout baby card — the 👶 gently bounces + wiggles while the card is
+   collapsed, inviting a tap. Stops once the card is open. */
+@keyframes baby-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-4px) rotate(-6deg);
+  }
+  60% {
+    transform: translateY(0) rotate(5deg);
+  }
+}
+.animate-baby-bounce {
+  animation: baby-bounce 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-badge-flicker,
+  .animate-badge-shine,
+  .animate-baby-bounce {
+    animation: none;
+  }
+}
+
+/* "Add to Cart" button — a diagonal light streak that sweeps across the
+   pill on a loop (like a glint moving over glass), catching the eye. The
+   button itself must be position:relative + overflow:hidden (set in the
+   markup) so the streak is clipped to the pill shape. */
+@keyframes bb-shine-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  /* Long pause between sweeps so it reads as an occasional glint, not a
+     constant strobe. */
+  60%,
+  100% {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
+.bb-shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  animation: bb-shine-sweep 3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-shine::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Soft-nav pending state. The Shop's filter form + toolbar tag
+   themselves with [data-pending] while React is streaming the
+   next RSC payload — give a faint dim so the visitor knows the UI
+   is reacting, without ripping the page out from under them.
+
+   IMPORTANT: do NOT set `pointer-events: none` here. If a soft-nav
+   transition ever gets superseded by a second navigation (fast
+   clicks, or a filter + sort change racing), its `isPending` can be
+   left stuck true — and `pointer-events: none` would then freeze the
+   controls permanently, forcing a page reload. A faint dim is enough
+   feedback; every control must stay clickable so a follow-up click
+   always kicks off a fresh navigation and clears the stale state. */
+[data-pending] {
+  opacity: 0.6;
+  transition: opacity 0.15s ease-out;
+}
+
+/* Primary CTA button — used on every hero / shop-now / explore-now
+   CTA. Pure-black rounded pill with a white circular icon on the
+   right side. This is THE button of the design system. */
+.btn-primary {
+  @apply inline-flex items-center gap-2 rounded-full bg-ink-900 pl-5 pr-1.5 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-ink-800;
+}
+
+/* ─────────────── Blog article body ───────────────
+   Articles authored in TipTap come through as one big HTML blob.
+   The Figma design groups everything under each <h2> in its own
+   soft grey rounded panel. Pure CSS can't actually re-group
+   siblings into a wrapper, but we can FAKE it: every <h2> gets a
+   thick top "lip" + the prose between H2s gets the grey
+   background. We pull this off with a CSS grid technique — the
+   article uses display:grid and each H2 starts a new "section"
+   that holds the H2 and everything after it through to the next
+   H2 by way of `:has()`-style background painting.
+
+   Since `:has()` is well-supported now, we paint the panel by
+   wrapping each <h2> + sibling chain in CSS-controlled padding /
+   border-radius via the .bb-article container. */
+.bb-article > * {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+.bb-article > h2 {
+  display: block;
+  background-color: #F4F4F4;
+  border-radius: 16px 16px 0 0;
+  padding: 1.25rem 1.5rem 0.75rem;
+  margin-top: 1.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0F0F0F;
+}
+.bb-article > h2 + p,
+.bb-article > h2 + ul,
+.bb-article > h2 + ol,
+.bb-article > h2 + table,
+.bb-article > h2 + blockquote,
+.bb-article > h2 ~ p,
+.bb-article > h2 ~ ul,
+.bb-article > h2 ~ ol,
+.bb-article > h2 ~ table,
+.bb-article > h2 ~ blockquote {
+  background-color: #F4F4F4;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+  margin: 0;
+}
+.bb-article > h2 ~ h2 ~ p,
+.bb-article > h2 ~ h2 ~ ul,
+.bb-article > h2 ~ h2 ~ ol,
+.bb-article > h2 ~ h2 ~ table,
+.bb-article > h2 ~ h2 ~ blockquote {
+  /* Will get repainted by the next H2's rule above. The cascade
+     keeps consecutive H2s as separate panels. */
+}
+/* Close each panel: the last sibling before the next H2 (or end of
+   article) gets bottom rounding + padding. JS-free, leans on
+   :has(). Browsers without :has() degrade to a continuous panel
+   which still reads fine. */
+.bb-article > *:not(h2):has(+ h2),
+.bb-article > *:last-child:not(h2) {
+  border-radius: 0 0 16px 16px;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.bb-article > ul,
+.bb-article > ol {
+  padding-left: 3rem;
+  list-style-position: outside;
+}
+.bb-article > ul > li,
+.bb-article > ol > li {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  color: #404040;
+  line-height: 1.6;
+}
+.bb-article > p {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: #404040;
+}
+.bb-article > table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1.25rem;
+  font-size: 0.875rem;
+}
+.bb-article > table th,
+.bb-article > table td {
+  border: 1px solid #E5E5E5;
+  padding: 0.65rem 1rem;
+  text-align: left;
+  vertical-align: top;
+}
+.bb-article > table th {
+  background: #FFFFFF;
+  font-weight: 600;
+  color: #0F0F0F;
+}
+.btn-primary-icon {
+  @apply ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-white text-ink-900;
+}
+/* Inverted variant — white pill with black icon, used on the
+   "Wooden Animals Gentle Friends" campaign card. */
+.btn-on-card {
+  @apply inline-flex items-center gap-2 rounded-full bg-white pl-5 pr-1.5 py-1.5 text-sm font-semibold text-ink-900 shadow-sm transition hover:bg-ink-50;
+}
+.btn-on-card-icon {
+  @apply ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-ink-900 text-white;
+}
+
+/* Section title sizing — the bold near-black title used across
+   every section ("Shop by Age", "How Our Packages Work", etc.) */
+.section-title {
+  @apply text-3xl font-extrabold tracking-tight text-ink-900 sm:text-4xl;
+}
+.section-eyebrow {
+  @apply mt-2 text-sm text-ink-500 sm:text-base;
+}
+
+/* Lightweight rich-text rendering for editable content bodies
+   (About / Contact / Gifting). TipTap emits semantic HTML; Tailwind's
+   preflight strips default margins/list styles, so restore the basics. */
+.bb-richtext > * + * {
+  margin-top: 0.85rem;
+}
+.bb-richtext h2 {
+  @apply text-xl font-bold text-ink-900;
+}
+.bb-richtext h3 {
+  @apply text-lg font-semibold text-ink-900;
+}
+.bb-richtext ul {
+  @apply list-disc space-y-1 pl-5;
+}
+.bb-richtext ol {
+  @apply list-decimal space-y-1 pl-5;
+}
+.bb-richtext a {
+  @apply text-ink-900 underline underline-offset-2 hover:opacity-80;
+}
+.bb-richtext strong {
+  @apply font-semibold text-ink-900;
+}
+.bb-richtext blockquote {
+  @apply border-l-2 border-ink-300 pl-4 italic text-ink-600;
+}

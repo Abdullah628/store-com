@@ -1,0 +1,980 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* iOS-style overscroll suppression on the body — the main scroll container
+ * inside the app owns the rubber-band feel, so the body shouldn't double
+ * it (which causes the chrome top bar to flicker on Safari). */
+body {
+  overscroll-behavior-y: none;
+}
+
+/* Safe-area insets for notched devices. Components opt-in by referencing
+ * --safe-area-bottom / --safe-area-top so we don't have to repeat the
+ * `env(safe-area-inset-*)` calc everywhere. */
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  /* Reserved height the mobile shell adds to page content so nothing
+   * sits underneath the bottom nav. */
+  --bottom-nav-h: calc(64px + var(--safe-area-bottom));
+  --mobile-top-h: 56px;
+}
+
+/* ─── Mobile bottom nav (flat with sliding pill) ──────────────────────
+ * Plain glass bar pinned to the bottom of the screen. Active tab is
+ * indicated by a soft accent-coloured pill that slides between items
+ * with a spring easing. No center FAB — Dashboard is just another
+ * tab in the row. */
+.bottom-nav-shell {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding-bottom: var(--safe-area-bottom);
+  padding-left: var(--safe-area-left);
+  padding-right: var(--safe-area-right);
+  background: rgba(255, 255, 255, 0.85);
+  border-top: 1px solid rgba(226, 232, 240, 0.7);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 200ms ease;
+  will-change: transform;
+}
+html.dark .bottom-nav-shell {
+  background: rgba(2, 6, 23, 0.78);
+  border-top: 1px solid rgba(51, 65, 85, 0.55);
+}
+.bottom-nav-hidden {
+  transform: translateY(110%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bottom-nav-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: 64px;
+  margin: 0 auto;
+  max-width: 480px;
+}
+
+/* Sliding pill behind the active item. left + width are driven by the
+ * active item's measurements in BottomNav.jsx. */
+.bottom-nav-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  border-radius: 18px;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--accent-rgb, 16, 185, 129), 0.18),
+    rgba(var(--accent-rgb, 16, 185, 129), 0.06)
+  );
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb, 16, 185, 129), 0.28);
+  transition:
+    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    width 380ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 200ms ease;
+  will-change: transform, width;
+  pointer-events: none;
+}
+
+.bottom-nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: rgb(100, 116, 139);
+  transition: color 220ms ease, transform 220ms ease;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+html.dark .bottom-nav-item {
+  color: rgb(148, 163, 184);
+}
+.bottom-nav-item.is-active {
+  color: rgba(var(--accent-rgb, 16, 185, 129), 1);
+}
+.bottom-nav-item.is-active .bottom-nav-icon {
+  transform: translateY(-1px) scale(1.08);
+}
+.bottom-nav-icon {
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.bottom-nav-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+.bottom-nav-item:active {
+  transform: scale(0.94);
+}
+
+/* TopBar actions panel — only animates when revealed on mobile. */
+@keyframes topbar-actions-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.topbar-actions-open {
+  animation: topbar-actions-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ─── Mobile top bar + bottom sheet ─────────────────────────────────── */
+.mobile-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding-top: var(--safe-area-top);
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+html.dark .mobile-top-bar {
+  background: rgba(2, 6, 23, 0.78);
+  border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+}
+
+/* Auto-hide chrome — applied by TopBar and BottomNav when the user has
+ * been idle for >2s. Transitions match the BottomNav's hide-on-scroll
+ * curve so the two chrome layers move in lockstep. */
+.mobile-topbar-auto-hide {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 240ms ease;
+  will-change: transform;
+}
+.mobile-topbar-idle-hidden {
+  transform: translateY(-110%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Reserves bottom space for the BottomNav (which is fixed) — only on
+ * widths below the lg breakpoint, since at lg+ the BottomNav is hidden
+ * and there's nothing to clear. Sets all four sides so Tailwind's `p-*`
+ * shorthand can't fight padding-bottom via specificity. */
+.mobile-shell-pad {
+  padding: 0.75rem; /* matches p-3 below lg */
+  padding-bottom: calc(var(--bottom-nav-h, 64px) + 12px);
+}
+@media (min-width: 640px) {
+  .mobile-shell-pad {
+    padding: 1rem; /* matches p-4 */
+    padding-bottom: calc(var(--bottom-nav-h, 64px) + 12px);
+  }
+}
+@media (min-width: 1024px) {
+  .mobile-shell-pad {
+    padding: 1.5rem; /* matches p-6 */
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.mobile-sheet-overlay {
+  animation: sheet-fade 180ms ease both;
+}
+.mobile-sheet {
+  animation: sheet-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  padding-bottom: var(--safe-area-bottom);
+}
+
+body {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+html.dark body {
+  background: #020617;
+  color: #e2e8f0;
+}
+
+/* App-level decorative gradient backdrop */
+.app-bg {
+  position: relative;
+  min-height: 100%;
+}
+.app-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgba(20, 184, 166, 0.18) 0%, transparent 60%),
+    radial-gradient(50% 40% at 100% 0%, rgba(245, 158, 11, 0.12) 0%, transparent 60%),
+    radial-gradient(40% 30% at 50% 100%, rgba(16, 185, 129, 0.12) 0%, transparent 60%);
+}
+html.dark .app-bg::before {
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgba(20, 184, 166, 0.22) 0%, transparent 60%),
+    radial-gradient(50% 40% at 100% 0%, rgba(245, 158, 11, 0.15) 0%, transparent 60%),
+    radial-gradient(40% 30% at 50% 100%, rgba(16, 185, 129, 0.18) 0%, transparent 60%);
+}
+
+/* Glassy card */
+.glass {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html.dark .glass {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(51, 65, 85, 0.6);
+}
+
+/* Toast & dialog entrance animations */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-toast-in {
+  animation: toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Animated glossy border for success / error toasts. The conic gradient
+ * uses --toast-angle which is registered so it can be smoothly animated. */
+@property --toast-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes toast-rotate {
+  from {
+    --toast-angle: 0deg;
+  }
+  to {
+    --toast-angle: 360deg;
+  }
+}
+
+/* ─── Theme tokens → utility classes ────────────────────────────────────
+ * Every themeable surface has its own CSS var set by useTheme (driven by
+ * the active preset + per-key overrides from the Appearance page). These
+ * utility classes let existing components opt-in without touching every
+ * Tailwind class. All fall back to the Emerald preset's defaults when
+ * unset so unstyled / SSR paint looks correct. */
+
+/* Accent (used by toast border, focus rings, link colours) */
+.accent-bg {
+  background-color: var(--accent, #10b981);
+  color: var(--accent-fg, #ffffff);
+}
+.accent-text {
+  color: var(--accent, #10b981);
+}
+.accent-border {
+  border-color: var(--accent, #10b981);
+}
+.accent-ring {
+  --tw-ring-color: var(--accent, #10b981);
+}
+.accent-fill-soft {
+  background-color: rgba(var(--accent-rgb, 16, 185, 129), 0.12);
+}
+.accent-fill-soft:hover {
+  background-color: rgba(var(--accent-rgb, 16, 185, 129), 0.18);
+}
+
+/* Page surface — applied to <body> so the whole canvas takes the preset. */
+.theme-page {
+  background-color: var(--page-bg, #f8fafc);
+  color: var(--page-fg, #0f172a);
+}
+
+/* ─── Sidebar (theme + design) ──────────────────────────────────────────
+ * Base styles read from the design's CSS vars; design-specific tweaks
+ * use [data-sidebar-style="..."] selectors set by useTheme on <html>. */
+.theme-sidebar {
+  background-color: var(--sidebar-bg, #ffffff);
+  color: var(--sidebar-fg, #475569);
+  border-right: 1px solid var(--card-border, #e2e8f0);
+  border-radius: var(--sidebar-design-radius, 0px);
+  padding: var(--sidebar-design-padding, 12px);
+  box-shadow: var(--sidebar-design-shadow, none);
+}
+.theme-sidebar-item {
+  /* Every NavLink in the sidebar — radius follows the design's item style. */
+  border-radius: var(--sidebar-design-item-radius, 12px);
+}
+.theme-sidebar-active {
+  background-color: var(--sidebar-active-bg, rgba(16, 185, 129, 0.12));
+  color: var(--sidebar-active-fg, #059669);
+  border-radius: var(--sidebar-design-item-radius, 12px);
+}
+.theme-sidebar-active-rail {
+  background-color: var(--sidebar-active-fg, #10b981);
+}
+
+/* Slim, themed scrollbar for the sidebar nav so it doesn't render the
+ * chunky default OS scrollbar that fights with the design tokens. The
+ * track is invisible; the thumb picks up the sidebar's foreground color
+ * at low opacity and brightens on hover. Works in WebKit + Firefox. */
+.theme-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sidebar-fg, #475569) 25%, transparent) transparent;
+}
+.theme-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.theme-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.theme-sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--sidebar-fg, #475569) 25%, transparent);
+  border-radius: 3px;
+}
+.theme-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--sidebar-fg, #475569) 45%, transparent);
+}
+
+/* Design-specific variations */
+
+/* Floating — detached card with margin + drop shadow + no right border */
+[data-sidebar-style='floating'] .theme-sidebar {
+  margin: 12px 0 12px 12px;
+  border: 1px solid var(--card-border, #e2e8f0);
+}
+/* Minimal — transparent panel, no border */
+[data-sidebar-style='minimal'] .theme-sidebar {
+  background-color: transparent;
+  border-right: 1px dashed var(--card-border, #e2e8f0);
+}
+/* Gradient — vertical gradient backdrop */
+[data-sidebar-style='gradient'] .theme-sidebar {
+  background-image: linear-gradient(
+    180deg,
+    var(--sidebar-bg, #0f172a) 0%,
+    var(--sidebar-active-bg, #1e293b) 100%
+  );
+}
+/* Sharp — square corners on items, crisp right border */
+[data-sidebar-style='sharp'] .theme-sidebar {
+  border-right: 2px solid var(--card-border, #e2e8f0);
+}
+/* Stripe — active item gets a side stripe via ::before instead of a rail.
+ * The JSX still renders the rail span; we just hide it and draw a true
+ * left-edge accent on the active item itself. */
+[data-sidebar-style='stripe'] .theme-sidebar-active-rail {
+  display: none;
+}
+[data-sidebar-style='stripe'] .theme-sidebar-active {
+  background-color: transparent;
+  border-left: 3px solid var(--sidebar-active-fg, #10b981);
+  padding-left: calc(0.75rem - 3px);
+}
+/* Pill — full-rounded active item */
+[data-sidebar-style='pill'] .theme-sidebar-active-rail {
+  display: none;
+}
+/* Classic — default; nothing special needed */
+
+/* Top bar — design picks padding, border thickness, shadow. */
+.theme-topbar {
+  background-color: var(--topbar-bg, #ffffff);
+  color: var(--topbar-fg, #0f172a);
+  border-color: var(--topbar-border, #e2e8f0);
+  border-radius: var(--topbar-design-radius, 0px);
+  padding: var(--topbar-design-padding, 14px 24px);
+  box-shadow: var(--topbar-design-shadow, none);
+  border-bottom-width: var(--topbar-design-border, 1px);
+  border-bottom-style: solid;
+}
+
+/* Cards / surfaces — each picks its own design (Soft / Sharp / Pill / Glass
+ * / Flat / Brutalist / Glow). Falls back to the preset's design profile
+ * if the per-component design vars aren't set. */
+.theme-card {
+  background-color: var(--card-bg, #ffffff);
+  color: var(--card-fg, #0f172a);
+  border-width: var(--card-design-border, 1px);
+  border-style: solid;
+  border-color: var(--card-border, #e2e8f0);
+  border-radius: var(--card-design-radius, var(--radius-card, 1rem));
+  box-shadow: var(--card-design-shadow, var(--shadow-card, 0 6px 24px rgba(15, 23, 42, 0.06)));
+  padding: var(--card-design-padding, 20px);
+}
+
+/* Modal / drawer */
+.theme-modal {
+  background-color: var(--modal-bg, #ffffff);
+  border: 1px solid var(--modal-border, #e2e8f0);
+  color: var(--card-fg, #0f172a);
+  border-radius: var(--modal-design-radius, var(--radius-modal, 1.25rem));
+  box-shadow: var(--modal-design-shadow, var(--shadow-modal, 0 30px 90px -20px rgba(15, 23, 42, 0.3)));
+}
+
+/* Tabs — design picks radius, padding, and underline vs no-border style. */
+.theme-tab {
+  background-color: var(--tab-bg, #f1f5f9);
+  color: var(--card-fg, #0f172a);
+  border-radius: var(--tab-design-radius, var(--radius-button, 0.75rem));
+  padding: var(--tab-design-padding, 6px 12px);
+}
+.theme-tab-active {
+  background-color: var(--tab-active-bg, #ffffff);
+  color: var(--tab-active-fg, #059669);
+  border-radius: var(--tab-design-radius, var(--radius-button, 0.75rem));
+  padding: var(--tab-design-padding, 6px 12px);
+  /* When the design picks 'bottom' borderStyle, draw the underline */
+  border-bottom: 2px solid transparent;
+}
+[style*="--tab-design-border-style: bottom"] .theme-tab-active {
+  border-bottom-color: var(--tab-active-fg, #059669);
+}
+
+/* Form inputs — design picks radius + border style (all/bottom/none). */
+.theme-input {
+  background-color: var(--input-bg, #ffffff);
+  color: var(--input-fg, #0f172a);
+  border-color: var(--input-border, #e2e8f0);
+  border-radius: var(--input-design-radius, var(--radius-input, 0.625rem));
+  padding: var(--input-design-padding, 10px 12px);
+}
+.theme-input:focus,
+.theme-input:focus-within {
+  outline: none;
+  border-color: var(--input-focus, #10b981);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 16, 185, 129), 0.18);
+}
+/* Border-style variants — body adds a class indicating the design.
+ * (Falls back to "all" if no class is set.) */
+.input-style-all      .theme-input { border: 1px solid var(--input-border, #e2e8f0); }
+.input-style-bottom   .theme-input { border: 0; border-bottom: 2px solid var(--input-border, #e2e8f0); border-radius: 0; }
+.input-style-none     .theme-input { border: 0; background-color: var(--input-bg, #ffffff); }
+
+/* Primary buttons — design picks radius + shadow. */
+.theme-button-primary {
+  background-color: var(--button-bg, #059669);
+  color: var(--button-fg, #ffffff);
+  border-radius: var(--button-design-radius, var(--radius-button, 0.75rem));
+  padding: var(--button-design-padding, 8px 16px);
+  box-shadow: var(--button-design-shadow, none);
+}
+.theme-button-primary:hover {
+  background-color: var(--button-hover, #047857);
+}
+
+/* Tables */
+.theme-table-header {
+  background-color: var(--table-header-bg, #f8fafc);
+  color: var(--table-header-fg, #64748b);
+  border-color: var(--table-border, #e2e8f0);
+}
+.theme-table-row:hover {
+  background-color: var(--table-row-hover, #f1f5f9);
+}
+.theme-table-border {
+  border-color: var(--table-border, #e2e8f0);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.animate-dialog-in {
+  animation: dialog-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Automation flow builder — emerald "live wire" effect on edges that are
+ * carrying paused customers. The strokeDasharray is set inline by the
+ * FlowingEdge component; this keyframe scrolls the dashes to make the
+ * wire feel alive. The traveling-dot SVG circle on top of the line is
+ * handled separately via <animateMotion>. */
+@keyframes flow-dashes {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+.flowing-edge-active {
+  animation: flow-dashes 0.9s linear infinite;
+}
+
+/* TipTap rich text content */
+.ProseMirror {
+  outline: none;
+  min-height: 100%;
+}
+.ProseMirror p {
+  margin: 0.4em 0;
+}
+.ProseMirror h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0.8em 0 0.3em;
+}
+.ProseMirror h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0.7em 0 0.25em;
+}
+.ProseMirror ul,
+.ProseMirror ol {
+  padding-left: 1.4em;
+  margin: 0.4em 0;
+}
+.ProseMirror ul {
+  list-style: disc;
+}
+.ProseMirror ol {
+  list-style: decimal;
+}
+.ProseMirror li {
+  margin: 0.15em 0;
+}
+.ProseMirror li > p {
+  margin: 0;
+}
+.ProseMirror blockquote {
+  border-left: 3px solid rgb(148 163 184 / 0.4);
+  padding-left: 0.8em;
+  margin: 0.5em 0;
+  color: rgb(100 116 139);
+}
+html.dark .ProseMirror blockquote {
+  color: rgb(148 163 184);
+}
+.ProseMirror strong {
+  font-weight: 700;
+}
+.ProseMirror em {
+  font-style: italic;
+}
+/* Empty-state placeholder */
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: rgb(148 163 184);
+  pointer-events: none;
+  float: left;
+  height: 0;
+}
+
+/* Tables inside an `overflow-x-auto` wrapper: prevent cell content from
+ * wrapping. Long content extends the table horizontally and the wrapper
+ * scrolls — never breaks across multiple lines. Opt out with `whitespace-normal`
+ * on a specific cell. */
+.overflow-x-auto > table th,
+.overflow-x-auto > table td {
+  white-space: nowrap;
+}
+
+/* ─── Invoice print layout (fills the full A4 page) ────────────────────────
+ * The invoice fills the whole 297mm A4 page instead of being capped to the
+ * top half — content grows naturally with however many line items an
+ * order has.
+ *
+ * All text inside the invoice renders as plain black — operator's
+ * choice for maximum print contrast. !important wins over the many
+ * slate-* colour overrides defined per element below; if you ever want
+ * to bring colours back, remove this block and the override returns. */
+.invoice-copy,
+.invoice-copy * {
+  color: #000 !important;
+}
+
+.invoice-page {
+  width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 8mm 10mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.18);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+.invoice-copy {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+}
+.invoice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6mm;
+  border-bottom: 2px solid #1aa3a0;
+  padding-bottom: 2mm;
+}
+.invoice-brand {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  min-width: 0;
+}
+/* Right-aligned variant — store name + address sit on the right side
+ * of the header, opposite the logo. Used by the new layout. */
+.invoice-brand-text-right {
+  text-align: right;
+  margin-left: auto;
+}
+.invoice-brand-text-right .invoice-brand-addr,
+.invoice-brand-text-right .invoice-brand-phone,
+.invoice-brand-text-right .invoice-brand-url {
+  margin-left: auto; /* keeps long lines hugging the right edge */
+}
+.invoice-logo {
+  height: 12mm;
+  width: auto;
+  object-fit: contain;
+}
+.invoice-brand-name {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+}
+.invoice-brand-url {
+  font-size: 10px;
+  color: #64748b;
+}
+.invoice-brand-addr {
+  font-size: 10px;
+  color: #475569;
+  line-height: 1.35;
+  max-width: 90mm;
+}
+.invoice-brand-phone {
+  font-size: 10px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+.invoice-meta {
+  text-align: right;
+  font-size: 10px;
+  color: #475569;
+  line-height: 1.4;
+}
+/* Horizontal info strip below the header — Invoice #, Date, Payment,
+ * Consignment. Cells wrap on narrow widths but stay one line on A4. */
+.invoice-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4mm 8mm;
+  padding: 2mm 0 1mm;
+  font-size: 10px;
+}
+.invoice-meta-cell {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+.invoice-meta-label {
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #64748b;
+}
+.invoice-meta-value {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.invoice-meta-value-mono {
+  font-family: ui-monospace, 'SF Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #f59e3b;
+}
+.invoice-copy-tag {
+  display: inline-block;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #1aa3a0;
+  background: #1aa3a01a;
+  padding: 1mm 2mm;
+  border-radius: 3px;
+  margin-bottom: 1mm;
+}
+.invoice-no {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.invoice-consignment {
+  font-family: ui-monospace, 'SF Mono', monospace;
+  font-size: 9px;
+  color: #f59e3b;
+}
+/* Two-column row: bill-to on the left, invoice/date/payment/consignment
+ * on the right. Wraps to stacked on narrow viewports. */
+.invoice-billto-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4mm;
+  background: #f8fafc;
+  border-radius: 4px;
+  padding: 2mm 3mm;
+}
+.invoice-billto-row .invoice-billto {
+  flex: 1 1 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+}
+.invoice-meta-row-side {
+  /* Stack rows vertically — each row shows "Label: Value" on a single
+   * line, right-aligned. */
+  flex: 0 0 auto;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 1mm;
+  padding: 0;
+  align-items: flex-end;
+  text-align: right;
+  max-width: 90mm;
+}
+.invoice-meta-row-side .invoice-meta-cell {
+  align-items: flex-end;
+  text-align: right;
+}
+.invoice-meta-line {
+  display: flex;
+  gap: 1.5mm;
+  align-items: baseline;
+  font-size: 10px;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.invoice-meta-line .invoice-meta-label {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #64748b;
+}
+.invoice-meta-line .invoice-meta-value {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.invoice-billto {
+  font-size: 10px;
+  color: #334155;
+  line-height: 1.5;
+  background: #f8fafc;
+  border-radius: 4px;
+  padding: 2mm 3mm;
+}
+.invoice-billto-label {
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #64748b;
+  margin-bottom: 0.5mm;
+}
+.invoice-billto-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.invoice-billto-line {
+  font-size: 10px;
+}
+.invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+.invoice-table thead th {
+  /* Light gray header bar — replaces the previous dark slate so the
+   * invoice prints lighter on ink and reads cleaner. */
+  background: #f1f5f9;        /* slate-100 */
+  color: #475569;              /* slate-600 — readable but soft */
+  text-align: left;
+  padding: 1.5mm 2mm;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid #e2e8f0;
+}
+.invoice-table thead .t-img {
+  width: 12mm;
+}
+.invoice-table thead .t-qty,
+.invoice-table thead .t-price,
+.invoice-table thead .t-total {
+  text-align: right;
+}
+.invoice-table tbody td {
+  padding: 1.5mm 2mm;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+.invoice-table tbody td.t-img {
+  width: 12mm;
+  padding: 1mm 2mm;
+}
+.invoice-thumb {
+  width: 10mm;
+  height: 10mm;
+  object-fit: cover;
+  border-radius: 1mm;
+  border: 1px solid #e2e8f0;
+  display: block;
+}
+.invoice-thumb-empty {
+  background: #f1f5f9;
+}
+.invoice-table tbody td.t-qty,
+.invoice-table tbody td.t-price,
+.invoice-table tbody td.t-total {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.invoice-table .t-item-name {
+  font-weight: 600;
+  color: #0f172a;
+}
+.invoice-table .t-item-sku {
+  font-size: 8px;
+  color: #94a3b8;
+}
+.invoice-totals {
+  margin-left: auto;
+  width: 60mm;
+  font-size: 10px;
+  color: #334155;
+}
+.invoice-totals-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.8mm 0;
+  font-variant-numeric: tabular-nums;
+}
+.invoice-totals-grand {
+  /* Match the lighter header treatment — softer divider, still bold. */
+  border-top: 1.5px solid #cbd5e1;   /* slate-300 */
+  margin-top: 1mm;
+  padding-top: 1.5mm;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.invoice-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 2mm;
+  border-top: 1px solid #e2e8f0;
+  font-size: 9px;
+  color: #64748b;
+}
+.invoice-thanks {
+  font-weight: 600;
+  color: #1aa3a0;
+}
+
+/* Print: single A4, invoice on the top half, bottom intentionally blank. */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .invoice-modal,
+  .invoice-modal * {
+    visibility: visible !important;
+  }
+  .invoice-modal {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+  .invoice-toolbar {
+    display: none !important;
+  }
+  .invoice-page {
+    box-shadow: none !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 auto !important;
+    page-break-after: avoid;
+  }
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.6);
+}
